@@ -17,7 +17,7 @@ r = analiza(Array.from({ length: 256 }, (_, i) => (i < 128 ? 1 : -1))); assert.o
 for (const n of [34, 151]) { let c = 0; for (let j = 0; j < 4000; j++) if (analiza(Array.from({ length: n }, normal)).p < .05) c++; assert.ok(c / 4000 > .038 && c / 4000 < .062, `${n}: ${c / 4000}`); }
 cerca(fisher(.3, 60), fisher(.3, 61), 1e-6); assert.equal(analiza([2, 2, 2, 2, 2]).p, 1);
 // El trabajo de 2015: periodograma de MATLAB en milésimas, leído de su gráfico
-const { valores } = JSON.parse(readFileSync(new URL('gnl.json', import.meta.url))), tesis = { 3: 8.5, 5: 1.1, 7: 2, 9: .55, 12: 2.4 }; r = analiza(valores);
+const { valores } = JSON.parse(readFileSync(new URL('ejemplos/gnl.json', import.meta.url))), tesis = { 3: 8.5, 5: 1.1, 7: 2, 9: .55, 12: 2.4 }; r = analiza(valores);
 assert.equal(r.mayor.k, 3); cerca(r.mayor.periodo, 11.33, .01); cerca(r.mayor.parte, .52, .02); assert.ok(r.p < .001);
 for (const [k, v] of Object.entries(tesis)) cerca(r.armonicos[k - 1].amplitud ** 2 * 34 / 2 * 1000, v, .2);
 // Lectura de datos

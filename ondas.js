@@ -11,14 +11,12 @@ const raiz = document.getElementById('ondas-app'); if (!raiz) return;
 const EN = document.documentElement.lang === 'en', t = (es, en) => (EN ? en : es), { analiza, lee } = globalThis.Fourier, TAU = 2 * Math.PI;
 const num = (x, d = 0) => x.toLocaleString(EN ? 'en-GB' : 'es-ES', { maximumFractionDigits: d, minimumFractionDigits: d }), quieto = matchMedia('(prefers-reduced-motion: reduce)');
 
-/* ---------- 1. Series ----------
-   GNL: Índice de Tensión del Mercado, 1981 a 2014, recuperado del gráfico del trabajo de 2015 */
-const GNL = [-.0018, .0272, .0155, -.0138, -.0073, -.0325, -.0193, .0023, -.021, -.0015, .0225, .0359, .0184, .008, -.0302, .0045, -.0022, -.0074, -.007, -.0259, -.0207, .0205, .0495, .0182, .0286, -.0072, .0055, -.0147, -.0584, -.0197, .006, -.0049, .013, .0184];
+/* ---------- 1. Series ---------- */
 const SERIES = {
-  gnl: { nombre: t('Mercado de GNL', 'LNG market'), datos: GNL, etiquetas: GNL.map((_, i) => String(1981 + i)), unidad: t('años', 'years'), grado: 0 },
-  cuadrada: { nombre: t('Onda cuadrada', 'Square wave'), datos: Array.from({ length: 128 }, (_, i) => (i < 64 ? 1 : -1)), unidad: t('puntos', 'points'), grado: 0 },
-  sierra: { nombre: t('Diente de sierra', 'Sawtooth'), datos: Array.from({ length: 128 }, (_, i) => 1 - 2 * i / 127), unidad: t('puntos', 'points'), grado: 0 },
-  dibujo: { nombre: t('Dibujar la mía', 'Draw my own'), datos: Array.from({ length: 96 }, (_, i) => .55 * Math.exp(-(((i - 30) / 9) ** 2)) - .4 * Math.exp(-(((i - 62) / 12) ** 2))), unidad: t('puntos', 'points'), grado: 0 },
+  mezcla: { nombre: t('Tres ondas mezcladas', 'Three mixed waves'), datos: Array.from({ length: 120 }, (_, i) => { const a = TAU * i / 120; return Math.sin(a) + .55 * Math.sin(3 * a + .9) + .3 * Math.cos(8 * a); }), grado: 0 },
+  cuadrada: { nombre: t('Onda cuadrada', 'Square wave'), datos: Array.from({ length: 128 }, (_, i) => (i < 64 ? 1 : -1)), grado: 0 },
+  sierra: { nombre: t('Diente de sierra', 'Sawtooth'), datos: Array.from({ length: 128 }, (_, i) => 1 - 2 * i / 127), grado: 0 },
+  dibujo: { nombre: t('Dibujar la mía', 'Draw my own'), datos: Array.from({ length: 96 }, (_, i) => .55 * Math.exp(-(((i - 30) / 9) ** 2)) - .4 * Math.exp(-(((i - 62) / 12) ** 2))), grado: 0 },
   propia: { nombre: t('Mis datos', 'My data'), datos: null, unidad: t('datos', 'values'), grado: 1 },
 };
 
@@ -88,7 +86,7 @@ raiz.innerHTML = `
     <p class="on-nota">${t('Son los armónicos, de mayor a menor peso. Todos están a la misma escala y en el mismo tiempo que la curva. Pulsa uno para ponerlo o quitarlo.', 'These are the harmonics, from most to least important. They share the scale and the timeline of the curve. Press one to add or remove it.')}</p>
     <div class="on-armonicos" role="group" aria-label="${t('Armónicos', 'Harmonics')}"></div><button type="button" class="on-ver" data-a="ver"></button></section>`;
 const $ = s => raiz.querySelector(s), el = n => $(`[data-a="${n}"]`), caja = $('.on-lienzo'), svg = $('.on-curva svg'), lista = $('.on-armonicos');
-let clave = 'gnl', S, R, orden = [], puestas = new Set(), ultima = null, linea = null, meta = new Float32Array(COL * FIL), filas = new Float32Array(COL * FIL), tiempo = 0, antes = 0, ciclo = 0, visible = true, granos = 5e5, lento = 16, reloj = 0, tope = 1, todas = false, mira = null;
+let clave = 'mezcla', S, R, orden = [], puestas = new Set(), ultima = null, linea = null, meta = new Float32Array(COL * FIL), filas = new Float32Array(COL * FIL), tiempo = 0, antes = 0, ciclo = 0, visible = true, granos = 5e5, lento = 16, reloj = 0, tope = 1, todas = false, mira = null;
 const elegidas = () => orden.filter(h => puestas.has(h.k)), parte = L => L.reduce((s, h) => s + h.parte, 0);
 const pct = x => (x > .9995 ? '100' : x < .01 ? num(x * 100, 1) : num(Math.min(99, x * 100))) + (EN ? '%' : ' %');
 const decir = x => { el('frase').textContent = x; };
@@ -102,7 +100,7 @@ function cargar(k, cuantas) {
 function analizar() { R = analiza(S.datos, { grado: S.grado }); orden = R.armonicos.filter(h => h.parte > 1e-7).sort((a, b) => b.parte - a.parte); tope = Math.max(1e-12, ...R.residuo.map(Math.abs)); }
 
 function azar() {                  // el test de Fisher, dicho en llano
-  if (!['gnl', 'propia'].includes(clave)) return ''; const p = R.p, n = p < .001 ? 10000 : p < .01 ? 1000 : 100, v = Math.max(1, Math.round(p * n)), menos = p * n < .5;
+  if (clave !== 'propia') return ''; const p = R.p, n = p < .001 ? 10000 : p < .01 ? 1000 : 100, v = Math.max(1, Math.round(p * n)), menos = p * n < .5;
   const veces = menos ? t('menos de 1 vez de cada 10.000', 'less than once in 10,000') : t(`${num(v)} ${v === 1 ? 'vez' : 'veces'} de cada ${n === 10000 ? '10.000' : num(n)}`, `${num(v)} in ${num(n)} times`);
   if (R.mayor.k === 1) return t(' Pero solo sube y baja una vez: hace falta una serie más larga para saber si se repite.', ' But it only rises and falls once: a longer series is needed to know whether it repeats.');
   return p < .01 ? t(` Por puro azar saldría ${veces}, así que no parece casualidad.`, ` Pure chance would do this ${veces}, so it does not look like a coincidence.`) : p < .05 ? t(` Por puro azar saldría ${veces}: puede haber un ciclo, pero no es seguro.`, ` Pure chance would do this ${veces}: there may be a cycle, but it is not certain.`) : t(` Ojo: por puro azar saldría ${veces}, así que no se puede asegurar que haya un ciclo.`, ` Careful: pure chance would do this ${veces}, so a cycle cannot be claimed.`);
@@ -110,9 +108,10 @@ function azar() {                  // el test de Fisher, dicho en llano
 function frase() {                 // qué ha pasado en este paso
   if (!R) return; const L = elegidas(), n = L.length, tot = orden.length; if (!tot) return decir(t('La serie es plana: no hay ondas que sumar.', 'The series is flat: there are no waves to add.'));
   if (!n) return decir(t('Sin ondas, solo queda una línea recta. Añade la primera, la que más pesa.', 'With no waves there is only a straight line. Add the first one, the one that matters most.'));
-  const todo = parte(L); if (n === tot) return decir(t(`Con las ${num(tot)} ondas vuelve la serie entera, exacta.`, `With all ${num(tot)} waves the whole series is back, exactly.`));
-  const h = ultima && puestas.has(ultima.k) ? ultima : L.at(-1); let x = t(`Armónico ${h.k}: se repite cada ${periodo(h)} y explica el ${pct(h.parte)} de los movimientos.`, `Harmonic ${h.k}: it repeats every ${periodo(h)} and explains ${pct(h.parte)} of the movement.`);
-  if (n > 1) x += t(` Las ${num(n)} ondas juntas explican el ${pct(todo)}.`, ` The ${num(n)} waves together explain ${pct(todo)}.`); else if (h.k === R.mayor.k) x += azar();
+  const todo = parte(L); if (n === tot && clave === 'mezcla') return decir(t('¡Eran estas tres! Al sumarlas vuelve la curva exacta. Eso es Fourier: averiguar de qué ondas está hecha una curva. Prueba ahora con una más difícil.', 'It was these three! Added together, they give back the exact curve. That is Fourier: finding out which waves a curve is made of. Now try a harder one.'));
+  if (n === tot) return decir(t(`Con las ${num(tot)} ondas vuelve la curva entera, exacta.`, `With all ${num(tot)} waves the whole curve is back, exactly.`));
+  const h = ultima && puestas.has(ultima.k) ? ultima : L.at(-1); let x = t(`Armónico ${h.k}: ${veces(h)}. Aporta el ${pct(h.parte)} de la curva.`, `Harmonic ${h.k}: ${veces(h)}. It provides ${pct(h.parte)} of the curve.`);
+  if (n > 1) x += t(` Con las ${num(n)} ondas puestas ya tienes el ${pct(todo)}.`, ` With these ${num(n)} waves you already have ${pct(todo)}.`); else if (h.k === R.mayor.k) x += azar();
   if (['cuadrada', 'sierra'].includes(clave) && n > 1) x += t(' Con curvas suaves cuesta hacer una esquina: por eso quedan picos junto a ella.', ' Smooth waves struggle to make a corner, which is why spikes remain next to it.');
   decir(x);
 }
@@ -125,12 +124,12 @@ function poner() {                 // pasa el estado a la pantalla
   // curva
   const y = v => Math.max(3, Math.min(257, 130 - v * 130)).toFixed(1), M = Math.max(n - 1, 1);
   $('.on-datos').setAttribute('points', R ? R.residuo.map((v, i) => `${(i / M * 1000).toFixed(1)},${y(v * e)}`).join(' ') : ''); $('.on-suma').setAttribute('points', R && !linea ? Array.from(ac, (v, i) => `${(i / (COL - 1) * 1000).toFixed(1)},${y(v)}`).join(' ') : '');
-  const E = S.etiquetas; el('ini').textContent = R ? (E ? E[0] : '1') : ''; el('fin').textContent = R ? (E ? E.at(-1) : num(n)) : '';
+  const E = S.etiquetas; el('ini').textContent = R ? (E ? E[0] : t('inicio', 'start')) : ''; el('fin').textContent = R ? (E ? E.at(-1) : t('final', 'end')) : '';
   // armónicos: se ven los seis primeros, los puestos y el siguiente
   const V = orden.slice(0, 40), firma = `${clave}|${V.map(h => `${h.k}:${h.a.toFixed(5)}:${h.b.toFixed(5)}`).join()}`, alto = Math.max(1e-12, ...V.map(h => h.amplitud)), ultimoPuesto = V.findLastIndex(h => puestas.has(h.k)), hasta = todas ? V.length : Math.max(6, ultimoPuesto + 2);
   if (lista.dataset.firma !== firma) {
     lista.dataset.firma = firma; const vuelve = lista.contains(document.activeElement) && document.activeElement.dataset.k;
-    lista.innerHTML = V.map(h => { const p = Math.min(600, Math.max(80, h.k * 14)); return `<button type="button" data-k="${h.k}"><span class="on-nombre">${t('Armónico', 'Harmonic')} ${h.k}</span><span class="on-ciclo">${h.k === 1 ? t('sube y baja una vez', 'rises and falls once') : t(`sube y baja ${num(h.k)} veces`, `rises and falls ${num(h.k)} times`)}, ${t('cada', 'every')} ${periodo(h)}</span><span class="on-peso">${pct(h.parte)}</span><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="1000" y1="50" y2="50"/><polyline points="${Array.from({ length: p + 1 }, (_, i) => { const a = TAU * h.k * i / p * tr; return `${(i / p * 1000).toFixed(1)},${(50 - (h.a * Math.cos(a) + h.b * Math.sin(a)) / alto * 44).toFixed(1)}`; }).join(' ')}"/></svg></button>`; }).join('');
+    lista.innerHTML = V.map(h => { const p = Math.min(600, Math.max(80, h.k * 14)); return `<button type="button" data-k="${h.k}"><span class="on-nombre">${t('Armónico', 'Harmonic')} ${h.k}</span><span class="on-ciclo">${veces(h)}</span><span class="on-peso">${pct(h.parte)}</span><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="1000" y1="50" y2="50"/><polyline points="${Array.from({ length: p + 1 }, (_, i) => { const a = TAU * h.k * i / p * tr; return `${(i / p * 1000).toFixed(1)},${(50 - (h.a * Math.cos(a) + h.b * Math.sin(a)) / alto * 44).toFixed(1)}`; }).join(' ')}"/></svg></button>`; }).join('');
     if (vuelve) lista.querySelector(`[data-k="${vuelve}"]`)?.focus({ preventScroll: true });
   }
   [...lista.children].forEach((b, i) => { b.setAttribute('aria-pressed', puestas.has(V[i].k)); b.hidden = i >= hasta; });
@@ -138,7 +137,7 @@ function poner() {                 // pasa el estado a la pantalla
   suelta();
   frase(); pedir();
 }
-const periodo = h => `${num(h.periodo, h.periodo % 1 ? 1 : 0)} ${S.unidad}`;
+const veces = h => (h.k === 1 ? t('sube y baja una vez', 'it rises and falls once') : t(`sube y baja ${num(h.k)} veces`, `it rises and falls ${num(h.k)} times`)) + (S.unidad ? t(`, una cada ${num(h.periodo, h.periodo % 1 ? 1 : 0)} ${S.unidad}`, `, once every ${num(h.periodo, h.periodo % 1 ? 1 : 0)} ${S.unidad}`) : '');
 function suelta() {                // la onda que se está mirando, o la última puesta, encima de la curva
   const h = mira || (ultima && puestas.has(ultima.k) ? ultima : null), P = h ? Math.min(900, Math.max(120, h.k * 16)) : 0, tr = R && R.n > 1 ? (R.n - 1) / R.n : 1;
   $('.on-suelta').setAttribute('points', h ? Array.from({ length: P + 1 }, (_, i) => { const a = TAU * h.k * i / P * tr; return `${(i / P * 1000).toFixed(1)},${(130 - (h.a * Math.cos(a) + h.b * Math.sin(a)) * .8 / tope * 130).toFixed(1)}`; }).join(' ') : '');
@@ -157,7 +156,7 @@ el('mas').addEventListener('click', () => { para(); mas(); }); el('menos').addEv
 el('ondas').addEventListener('input', () => { para(); const n = Number(el('ondas').value); puestas = new Set(orden.slice(0, n).map(h => h.k)); ultima = orden[n - 1] || null; poner(); });
 el('todo').addEventListener('click', () => { if (reloj) return para(); if (!orden.length) return; puestas.clear(); ultima = null; poner(); el('todo').textContent = t('Parar', 'Stop'); reloj = setInterval(() => { if (!mas() || puestas.size === orden.length) para(); }, Math.max(140, Math.min(1500, 26000 / orden.length))); });
 const deLista = ev => { const b = ev.target.closest?.('button'); return b ? orden.find(h => h.k === Number(b.dataset.k)) : null; };
-lista.addEventListener('click', ev => { const h = deLista(ev); if (!h) return; para(); if (puestas.has(h.k)) { puestas.delete(h.k); ultima = null; mira = null; poner(); decir(t(`Has quitado el armónico ${h.k}. Mira qué le falta ahora a la suma: ${pct(1 - parte(elegidas()))} de los movimientos.`, `You removed harmonic ${h.k}. See what the sum is missing now: ${pct(1 - parte(elegidas()))} of the movement.`)); } else { puestas.add(h.k); ultima = h; poner(); } });
+lista.addEventListener('click', ev => { const h = deLista(ev); if (!h) return; para(); if (puestas.has(h.k)) { puestas.delete(h.k); ultima = null; mira = null; poner(); decir(t(`Has quitado el armónico ${h.k}. Mira qué le falta ahora a la suma: ${pct(1 - parte(elegidas()))} de la curva.`, `You removed harmonic ${h.k}. See what the sum is missing now: ${pct(1 - parte(elegidas()))} of the curve.`)); } else { puestas.add(h.k); ultima = h; poner(); } });
 lista.addEventListener('pointerover', ev => { if (ev.pointerType === 'mouse') { mira = deLista(ev); suelta(); } }); lista.addEventListener('pointerleave', () => { mira = null; suelta(); }); lista.addEventListener('focusin', ev => { if (ev.target.matches(':focus-visible')) { mira = deLista(ev); suelta(); } }); lista.addEventListener('focusout', () => { mira = null; suelta(); });
 el('ver').addEventListener('click', () => { todas = !todas; poner(); });
 // Datos propios
@@ -178,5 +177,5 @@ svg.addEventListener('pointerdown', ev => { if (clave !== 'dibujo') return; para
 svg.addEventListener('pointermove', ev => { if (svg.dataset.traza) traza(ev); }); for (const x of ['pointerup', 'pointercancel']) svg.addEventListener(x, () => { delete svg.dataset.traza; trazo = null; });
 
 try { linea = new Linea($('canvas')); } catch (x) { console.error(x); raiz.classList.add('on-plano'); }   // sin WebGL2 la línea se dibuja con SVG
-cargar('gnl', 1); new ResizeObserver(pedir).observe(caja); new IntersectionObserver(l => { visible = l.at(-1).isIntersecting; if (visible) pedir(); else para(); }).observe(raiz);
+cargar('mezcla', 1); new ResizeObserver(pedir).observe(caja); new IntersectionObserver(l => { visible = l.at(-1).isIntersecting; if (visible) pedir(); else para(); }).observe(raiz);
 })();

@@ -1,33 +1,16 @@
-# Ciclos del mercado de GNL
+# Fourier interactivo
 
-![Una línea formada al sumar ondas de Fourier](ciclos.jpg)
+![Una línea formada al sumar ondas](fourier.jpg)
 
-Buscar ciclos en una serie de datos con series de Fourier, y ver cómo la curva se forma onda a onda.
-*Find cycles in a data series with Fourier series, and watch the curve take shape wave by wave.*
+Un editor para entender las series de Fourier usándolas. / *An editor for understanding Fourier series by using them.*
 
-**[Leer el trabajo y probarlo](https://abantoslab.com/ciclos-gnl/)** · **[Read it and try it](https://abantoslab.com/en/lng-cycles/)**
+**[Probarlo](https://abantoslab.com/fourier/)** · **[Try it](https://abantoslab.com/en/fourier/)**
 
-## De dónde sale / Where it comes from
+1. **Elige una curva:** una de ejemplo, tus datos o una dibujada a mano. / *Choose a curve: an example, your data or one drawn by hand.*
+2. **Aproxímala sumando ondas:** una frase explica qué aporta cada una. / *Approximate it by adding waves, with a sentence on what each one provides.*
+3. **Mira en qué ondas se descompone:** cada armónico, dibujado debajo de la curva. / *See which waves it is made of, each harmonic drawn below the curve.*
 
-Se basa en «Patrones de comportamiento cíclico en el mercado mundial de GNL», mi trabajo de fin de grado en Ingeniería de la Energía (2015). Encontró un ciclo de unos once años en el uso de las plantas de gas natural licuado. El motor original era de MATLAB; este es nuevo, en JavaScript.
-
-*Based on my 2015 degree thesis in Energy Engineering, which found a cycle of about eleven years in how heavily the world's LNG plants are used. The original engine was written in MATLAB; this one is new, in JavaScript.*
-
-## Usar el motor / Using the engine
-
-`fourier.js` no tiene dependencias y funciona en el navegador y en Node.
-
-```js
-import './fourier.js';
-const { analiza } = globalThis.Fourier;
-
-const r = analiza([12, 15, 11, 14, 19, 13, 12, 17], { grado: 1 });  // grado: 0 media, 1 recta, 2 curva
-r.mayor.periodo;  // cada cuántos datos se repite la onda que más pesa
-r.mayor.parte;    // qué parte de la varianza explica, de 0 a 1
-r.p;              // test de Fisher: probabilidad de verla por puro azar
-```
-
-## Usar la pantalla / Using the interface
+## Ponerlo en una página / Add it to a page
 
 ```html
 <link rel="stylesheet" href="ondas.css">
@@ -36,27 +19,36 @@ r.p;              // test de Fisher: probabilidad de verla por puro azar
 <script src="ondas.js"></script>
 ```
 
-Con `<html lang="en">` sale en inglés. Para verla en local: `python3 -m http.server`. Pruebas: `node prueba.mjs`.
+Con `<html lang="en">` sale en inglés. Sirve para clase, apuntes o cualquier web. Para verlo en local: `python3 -m http.server`.
 
-## Los datos / The data
+## Usar solo el motor / Using only the engine
 
-`gnl.json` guarda el Índice de Tensión del Mercado, de 1981 a 2014: cuánto se usaban las plantas de licuefacción, sin su tendencia. Se ha recuperado del gráfico de la presentación, así que cada valor es aproximado. Las pruebas comprueban que reproduce el periodograma de 2015: tercer armónico, 11,3 años y un 53 % de la varianza, frente al 52 % de entonces.
+`fourier.js` no tiene dependencias y funciona en el navegador y en Node.
 
-El test de Fisher usa aquí la fórmula exacta con 16 armónicos, distinta de la que usó el trabajo. La conclusión es la misma.
+```js
+import './fourier.js';
+const { analiza } = globalThis.Fourier;
 
-*`gnl.json` was recovered from a chart in the 2015 presentation, so values are approximate. The tests check that it reproduces the original periodogram.*
+const r = analiza([12, 15, 11, 14, 19, 13, 12, 17], { grado: 1 });  // grado: 0 media, 1 recta, 2 curva
+r.armonicos;      // todas las ondas: k, periodo, amplitud, fase y parte
+r.mayor.periodo;  // cada cuántos datos se repite la que más pesa
+r.mayor.parte;    // qué parte de la varianza explica, de 0 a 1
+r.p;              // test de Fisher: probabilidad de verla por puro azar
+```
+
+Pruebas / tests: `node prueba.mjs`.
+
+## De dónde sale / Where it comes from
+
+Del motor de MATLAB que hice para mi trabajo de fin de grado en Ingeniería de la Energía (2015), donde busqué ciclos en el mercado del gas natural licuado. Este es nuevo, en JavaScript. Las pruebas comprueban que reproduce aquel resultado con `ejemplos/gnl.json`, una serie recuperada del gráfico de la presentación, con valores aproximados.
+
+*From the MATLAB engine I wrote for my 2015 degree thesis in Energy Engineering, which looked for cycles in the liquefied natural gas market. This one is new, in JavaScript. The tests check that it reproduces that result.*
 
 ## Referencias / References
 
 - R. A. Fisher, «Tests of significance in harmonic analysis», 1929.
 
-## Más del laboratorio / More from the lab
-
-- [Iris](https://github.com/mariodgr/iris): a colour wheel for picking palettes.
-- [PyEnergyX](https://github.com/mariodgr/pyenergyx): energy units, converted and explained.
-- [Hogarfax](https://hogarfax.com): property intelligence platform for Spain.
-
-Hecho en [Abantos Lab](https://abantoslab.com) con Claude Opus 5.6.
+Hecho en [Abantos Lab](https://abantoslab.com) con Claude Opus 5.6. Más / more: [Iris](https://github.com/mariodgr/iris), [PyEnergyX](https://github.com/mariodgr/pyenergyx), [Hogarfax](https://hogarfax.com).
 
 ## Licencia / License
 
