@@ -6,9 +6,9 @@ Un editor para entender las series de Fourier usándolas. / *An editor for under
 
 **[Probarlo](https://abantoslab.com/fourier/)** · **[Try it](https://abantoslab.com/en/fourier/)**
 
-1. **Elige una curva:** una de ejemplo, tus datos o una dibujada a mano. / *Choose a curve: an example, your data or one drawn by hand.*
-2. **Aproxímala sumando ondas:** una frase explica qué aporta cada una. / *Approximate it by adding waves, with a sentence on what each one provides.*
-3. **Mira en qué ondas se descompone:** cada armónico, dibujado debajo de la curva. / *See which waves it is made of, each harmonic drawn below the curve.*
+1. **Dibuja tu curva** con el ratón o el dedo. / *Draw your curve with the mouse or a finger.*
+2. **Aproxímala sumando ondas**, de una en una. / *Approximate it by adding waves, one at a time.*
+3. **Mira qué ondas has sumado:** cada armónico, con el porcentaje que aporta. / *See which waves you have added: each harmonic, with the percentage it provides.*
 
 ## Ponerlo en una página / Add it to a page
 
