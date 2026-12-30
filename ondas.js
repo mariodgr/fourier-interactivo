@@ -17,6 +17,7 @@ const GNL = [-.0018, .0272, .0155, -.0138, -.0073, -.0325, -.0193, .0023, -.021,
 const SERIES = {
   gnl: { nombre: t('Mercado de GNL', 'LNG market'), datos: GNL, etiquetas: GNL.map((_, i) => String(1981 + i)), unidad: t('años', 'years'), grado: 0 },
   cuadrada: { nombre: t('Onda cuadrada', 'Square wave'), datos: Array.from({ length: 128 }, (_, i) => (i < 64 ? 1 : -1)), unidad: t('puntos', 'points'), grado: 0 },
+  sierra: { nombre: t('Diente de sierra', 'Sawtooth'), datos: Array.from({ length: 128 }, (_, i) => 1 - 2 * i / 127), unidad: t('puntos', 'points'), grado: 0 },
   dibujo: { nombre: t('Dibujar la mía', 'Draw my own'), datos: Array.from({ length: 96 }, (_, i) => .55 * Math.exp(-(((i - 30) / 9) ** 2)) - .4 * Math.exp(-(((i - 62) / 12) ** 2))), unidad: t('puntos', 'points'), grado: 0 },
   propia: { nombre: t('Mis datos', 'My data'), datos: null, unidad: t('datos', 'values'), grado: 1 },
 };
@@ -71,27 +72,29 @@ class Linea {
 
 /* ---------- 3. Interfaz ---------- */
 raiz.innerHTML = `
-  <div class="on-curva"><div class="on-lienzo"><canvas aria-hidden="true"></canvas><svg viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true"><line class="on-cero" x1="0" x2="1000" y1="130" y2="130"/><polyline class="on-datos"/><polyline class="on-suma"/></svg></div><div class="on-ejes"><span data-a="ini"></span><span class="on-clave"><i></i>${t('datos', 'data')}<b></b>${t('suma de ondas', 'sum of waves')}</span><span data-a="fin"></span></div></div>
-  <div class="on-mandos">
-    <fieldset><legend>${t('Serie', 'Series')}</legend><div class="on-series">${Object.entries(SERIES).map(([k, s]) => `<label><input type="radio" name="on-serie" value="${k}"><span>${s.nombre}</span></label>`).join('')}</div></fieldset>
+  <fieldset class="on-paso"><legend><b>1</b>${t('Elige una curva', 'Choose a curve')}</legend><div class="on-series">${Object.entries(SERIES).map(([k, s]) => `<label><input type="radio" name="on-serie" value="${k}"><span>${s.nombre}</span></label>`).join('')}</div>
     <div class="on-propia" hidden>
-      <label><span>${t('Pega una columna de números o un CSV', 'Paste a column of numbers or a CSV')}</span><textarea data-a="texto" rows="5" spellcheck="false" placeholder="2019;12,4&#10;2020;11,8&#10;2021;13,1"></textarea></label>
-      <label class="on-archivo"><input type="file" data-a="archivo" accept=".csv,.txt,.tsv,text/csv,text/plain"><span>${t('Abrir un archivo', 'Open a file')}</span></label>
-      <label><span>${t('Quitar antes la tendencia', 'Remove the trend first')}</span><select data-a="grado"><option value="0">${t('No', 'No')}</option><option value="1">${t('Una recta', 'A straight line')}</option><option value="2">${t('Una curva', 'A curve')}</option></select></label>
-      <p>${t('Los datos no salen de tu navegador.', 'Your data never leaves your browser.')}</p>
-    </div>
-    <label class="on-barra"><span data-a="cuenta"></span><input type="range" data-a="ondas" min="0" step="1"></label>
-    <div class="on-botones"><button type="button" data-a="mas">${t('Añadir onda', 'Add a wave')}</button><button type="button" data-a="menos">${t('Quitar', 'Remove')}</button><button type="button" data-a="todo">${t('Ver cómo se forma', 'Watch it form')}</button></div>
-  </div>
-  <div class="on-espectro"><p class="on-frase" data-a="frase" role="status"></p><p>${t('Cada barra es una onda. Las lentas están a la izquierda y las rápidas, a la derecha. Pulsa una para ponerla o quitarla.', 'Each bar is a wave. Slow ones are on the left and fast ones on the right. Press one to add or remove it.')}</p><div class="on-barras" role="group" aria-label="${t('Ondas', 'Waves')}"></div></div>`;
-const $ = s => raiz.querySelector(s), el = n => $(`[data-a="${n}"]`), caja = $('.on-lienzo'), svg = $('.on-curva svg'), barras = $('.on-barras');
-let clave = 'gnl', S, R, orden = [], puestas = new Set(), ultima = null, linea = null, meta = new Float32Array(COL * FIL), filas = new Float32Array(COL * FIL), tiempo = 0, antes = 0, ciclo = 0, visible = true, granos = 5e5, lento = 16, reloj = 0, tope = 1;
+      <label><span>${t('Pega una columna de números o un CSV. Los datos no salen de tu navegador.', 'Paste a column of numbers or a CSV. Your data never leaves your browser.')}</span><textarea data-a="texto" rows="4" spellcheck="false" placeholder="2019;12,4&#10;2020;11,8&#10;2021;13,1"></textarea></label>
+      <div class="on-fila"><label class="on-archivo"><input type="file" data-a="archivo" accept=".csv,.txt,.tsv,text/csv,text/plain"><span>${t('Abrir un archivo', 'Open a file')}</span></label>
+      <label><span>${t('Quitar antes la tendencia', 'Remove the trend first')}</span><select data-a="grado"><option value="0">${t('No', 'No')}</option><option value="1">${t('Una recta', 'A straight line')}</option><option value="2">${t('Una curva', 'A curve')}</option></select></label></div>
+    </div></fieldset>
+  <div class="on-curva"><div class="on-lienzo"><canvas aria-hidden="true"></canvas><svg viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true"><line class="on-cero" x1="0" x2="1000" y1="130" y2="130"/><polyline class="on-datos"/><polyline class="on-suma"/><polyline class="on-suelta"/></svg><p class="on-pista">${t('Dibuja aquí', 'Draw here')}</p></div>
+    <div class="on-ejes"><span data-a="ini"></span><span class="on-clave"><span><i></i>${t('la curva', 'the curve')}</span><span><b></b>${t('suma de ondas', 'sum of waves')}</span><span><u></u>${t('una onda sola', 'one wave alone')}</span></span><span data-a="fin"></span></div></div>
+  <section class="on-paso on-sumar"><h3><b>2</b>${t('Aproxímala sumando ondas', 'Approximate it by adding waves')}</h3>
+    <div><label class="on-barra"><span data-a="cuenta"></span><input type="range" data-a="ondas" min="0" step="1"></label>
+    <div class="on-botones"><button type="button" data-a="mas">${t('Añadir onda', 'Add a wave')}</button><button type="button" data-a="menos">${t('Quitar', 'Remove')}</button><button type="button" data-a="todo"></button></div></div>
+    <p class="on-frase" data-a="frase" role="status"></p></section>
+  <section class="on-paso"><h3><b>3</b>${t('Mira en qué ondas se ha descompuesto', 'See which waves it is made of')}</h3>
+    <p class="on-nota">${t('Son los armónicos, de mayor a menor peso. Todos están a la misma escala y en el mismo tiempo que la curva. Pulsa uno para ponerlo o quitarlo.', 'These are the harmonics, from most to least important. They share the scale and the timeline of the curve. Press one to add or remove it.')}</p>
+    <div class="on-armonicos" role="group" aria-label="${t('Armónicos', 'Harmonics')}"></div><button type="button" class="on-ver" data-a="ver"></button></section>`;
+const $ = s => raiz.querySelector(s), el = n => $(`[data-a="${n}"]`), caja = $('.on-lienzo'), svg = $('.on-curva svg'), lista = $('.on-armonicos');
+let clave = 'gnl', S, R, orden = [], puestas = new Set(), ultima = null, linea = null, meta = new Float32Array(COL * FIL), filas = new Float32Array(COL * FIL), tiempo = 0, antes = 0, ciclo = 0, visible = true, granos = 5e5, lento = 16, reloj = 0, tope = 1, todas = false, mira = null;
 const elegidas = () => orden.filter(h => puestas.has(h.k)), parte = L => L.reduce((s, h) => s + h.parte, 0);
 const pct = x => (x > .9995 ? '100' : x < .01 ? num(x * 100, 1) : num(Math.min(99, x * 100))) + (EN ? '%' : ' %');
 const decir = x => { el('frase').textContent = x; };
 
 function cargar(k, cuantas) {
-  para(); clave = k; S = SERIES[k]; $('.on-propia').hidden = k !== 'propia'; raiz.dataset.serie = k; raiz.querySelectorAll('[name="on-serie"]').forEach(r => { r.checked = r.value === k; }); el('grado').value = SERIES.propia.grado;
+  para(); todas = false; mira = null; clave = k; S = SERIES[k]; $('.on-propia').hidden = k !== 'propia'; raiz.dataset.serie = k; raiz.querySelectorAll('[name="on-serie"]').forEach(r => { r.checked = r.value === k; }); el('grado').value = SERIES.propia.grado;
   if (!S.datos) { R = null; orden = []; puestas.clear(); poner(); decir(t('Pega tus datos o abre un archivo. Hacen falta al menos 8 números, tomados a intervalos iguales.', 'Paste your data or open a file. It needs at least 8 numbers, taken at equal intervals.')); return; }
   analizar(); puestas = new Set(orden.slice(0, cuantas ?? 1).map(h => h.k)); ultima = orden[puestas.size - 1] || null; poner();
   if (k === 'dibujo') decir(t('Arrastra el dedo o el ratón sobre la línea para dibujar la tuya. Las ondas la siguen.', 'Drag your finger or the mouse over the line to draw your own. The waves follow it.'));
@@ -108,26 +111,37 @@ function frase() {                 // qué ha pasado en este paso
   if (!R) return; const L = elegidas(), n = L.length, tot = orden.length; if (!tot) return decir(t('La serie es plana: no hay ondas que sumar.', 'The series is flat: there are no waves to add.'));
   if (!n) return decir(t('Sin ondas, solo queda una línea recta. Añade la primera, la que más pesa.', 'With no waves there is only a straight line. Add the first one, the one that matters most.'));
   const todo = parte(L); if (n === tot) return decir(t(`Con las ${num(tot)} ondas vuelve la serie entera, exacta.`, `With all ${num(tot)} waves the whole series is back, exactly.`));
-  const h = ultima && puestas.has(ultima.k) ? ultima : L.at(-1), per = `${num(h.periodo, h.periodo % 1 ? 1 : 0)} ${S.unidad}`; let x = t(`Esta onda se repite cada ${per} y explica el ${pct(h.parte)} de los movimientos.`, `This wave repeats every ${per} and explains ${pct(h.parte)} of the movement.`);
-  if (n > 1) x += t(` Las ${num(n)} juntas explican el ${pct(todo)}.`, ` All ${num(n)} together explain ${pct(todo)}.`); else if (h.k === R.mayor.k) x += azar();
-  if (clave === 'cuadrada' && n > 1) x += t(' Los picos de las esquinas no se van nunca: solo se estrechan.', ' The spikes at the corners never go away: they only get narrower.');
+  const h = ultima && puestas.has(ultima.k) ? ultima : L.at(-1); let x = t(`Armónico ${h.k}: se repite cada ${periodo(h)} y explica el ${pct(h.parte)} de los movimientos.`, `Harmonic ${h.k}: it repeats every ${periodo(h)} and explains ${pct(h.parte)} of the movement.`);
+  if (n > 1) x += t(` Las ${num(n)} ondas juntas explican el ${pct(todo)}.`, ` The ${num(n)} waves together explain ${pct(todo)}.`); else if (h.k === R.mayor.k) x += azar();
+  if (['cuadrada', 'sierra'].includes(clave) && n > 1) x += t(' Con curvas suaves cuesta hacer una esquina: por eso quedan picos junto a ella.', ' Smooth waves struggle to make a corner, which is why spikes remain next to it.');
   decir(x);
 }
 function poner() {                 // pasa el estado a la pantalla
   const L = elegidas(), n = R ? R.n : 0, tot = orden.length; el('ondas').max = tot; el('ondas').value = L.length; el('ondas').disabled = !tot; el('cuenta').textContent = t(`Ondas: ${num(L.length)} de ${num(tot)}`, `Waves: ${num(L.length)} of ${num(tot)}`); el('mas').disabled = L.length === tot; el('menos').disabled = !L.length; el('todo').disabled = !tot;
   // la línea y sus sumas anteriores
   const e = .8 / tope, tr = n > 1 ? (n - 1) / n : 1, ac = new Float64Array(COL), K = L.length, pas = [ac.slice()];
-  const cortes = Array.from({ length: FIL }, (_, j) => Math.max(Math.min(1, K), K - FIL + 1 + j)); L.forEach((h, j) => { for (let i = 0; i < COL; i++) { const a = TAU * h.k * i / (COL - 1) * tr; ac[i] += (h.a * Math.cos(a) + h.b * Math.sin(a)) * e; } if (cortes.includes(j + 1)) pas[j + 1] = ac.slice(); });
+  const cortes = Array.from({ length: FIL }, (_, j) => (K - FIL + 1 + j < 1 ? K : K - FIL + 1 + j)); L.forEach((h, j) => { for (let i = 0; i < COL; i++) { const a = TAU * h.k * i / (COL - 1) * tr; ac[i] += (h.a * Math.cos(a) + h.b * Math.sin(a)) * e; } if (cortes.includes(j + 1)) pas[j + 1] = ac.slice(); });
   cortes.forEach((c, j) => meta.set(pas[c].map(v => Math.max(-.97, Math.min(.97, v))), j * COL));
   // curva
   const y = v => Math.max(3, Math.min(257, 130 - v * 130)).toFixed(1), M = Math.max(n - 1, 1);
   $('.on-datos').setAttribute('points', R ? R.residuo.map((v, i) => `${(i / M * 1000).toFixed(1)},${y(v * e)}`).join(' ') : ''); $('.on-suma').setAttribute('points', R && !linea ? Array.from(ac, (v, i) => `${(i / (COL - 1) * 1000).toFixed(1)},${y(v)}`).join(' ') : '');
   const E = S.etiquetas; el('ini').textContent = R ? (E ? E[0] : '1') : ''; el('fin').textContent = R ? (E ? E.at(-1) : num(n)) : '';
-  // barras: como mucho 32, las que más pesan
-  const V = orden.slice(0, 32).sort((a, b) => a.k - b.k), firma = V.map(h => h.k).join(), alto = Math.sqrt(orden[0]?.parte || 1);
-  if (barras.dataset.firma !== firma) { barras.dataset.firma = firma; barras.innerHTML = V.map(h => `<button type="button" data-k="${h.k}"><i></i></button>`).join(''); }
-  [...barras.children].forEach((b, i) => { const h = V[i]; b.setAttribute('aria-pressed', puestas.has(h.k)); b.style.setProperty('--h', Math.sqrt(h.parte) / alto); b.title = t(`Cada ${num(h.periodo, 1)} ${S.unidad}: ${pct(h.parte)}`, `Every ${num(h.periodo, 1)} ${S.unidad}: ${pct(h.parte)}`); b.setAttribute('aria-label', b.title); });
+  // armónicos: se ven los seis primeros, los puestos y el siguiente
+  const V = orden.slice(0, 40), firma = `${clave}|${V.map(h => `${h.k}:${h.a.toFixed(5)}:${h.b.toFixed(5)}`).join()}`, alto = Math.max(1e-12, ...V.map(h => h.amplitud)), ultimoPuesto = V.findLastIndex(h => puestas.has(h.k)), hasta = todas ? V.length : Math.max(6, ultimoPuesto + 2);
+  if (lista.dataset.firma !== firma) {
+    lista.dataset.firma = firma; const vuelve = lista.contains(document.activeElement) && document.activeElement.dataset.k;
+    lista.innerHTML = V.map(h => { const p = Math.min(600, Math.max(80, h.k * 14)); return `<button type="button" data-k="${h.k}"><span class="on-nombre">${t('Armónico', 'Harmonic')} ${h.k}</span><span class="on-ciclo">${h.k === 1 ? t('sube y baja una vez', 'rises and falls once') : t(`sube y baja ${num(h.k)} veces`, `rises and falls ${num(h.k)} times`)}, ${t('cada', 'every')} ${periodo(h)}</span><span class="on-peso">${pct(h.parte)}</span><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="1000" y1="50" y2="50"/><polyline points="${Array.from({ length: p + 1 }, (_, i) => { const a = TAU * h.k * i / p * tr; return `${(i / p * 1000).toFixed(1)},${(50 - (h.a * Math.cos(a) + h.b * Math.sin(a)) / alto * 44).toFixed(1)}`; }).join(' ')}"/></svg></button>`; }).join('');
+    if (vuelve) lista.querySelector(`[data-k="${vuelve}"]`)?.focus({ preventScroll: true });
+  }
+  [...lista.children].forEach((b, i) => { b.setAttribute('aria-pressed', puestas.has(V[i].k)); b.hidden = i >= hasta; });
+  const resto = tot - hasta; el('ver').hidden = !todas && resto <= 0 || tot <= 6; el('ver').textContent = todas ? t('Ver menos', 'Show fewer') : t(`Ver ${num(Math.min(resto, V.length - hasta))} más`, `Show ${num(Math.min(resto, V.length - hasta))} more`); if (!todas && hasta >= V.length) el('ver').hidden = true;
+  suelta();
   frase(); pedir();
+}
+const periodo = h => `${num(h.periodo, h.periodo % 1 ? 1 : 0)} ${S.unidad}`;
+function suelta() {                // la onda que se está mirando, o la última puesta, encima de la curva
+  const h = mira || (ultima && puestas.has(ultima.k) ? ultima : null), P = h ? Math.min(900, Math.max(120, h.k * 16)) : 0, tr = R && R.n > 1 ? (R.n - 1) / R.n : 1;
+  $('.on-suelta').setAttribute('points', h ? Array.from({ length: P + 1 }, (_, i) => { const a = TAU * h.k * i / P * tr; return `${(i / P * 1000).toFixed(1)},${(130 - (h.a * Math.cos(a) + h.b * Math.sin(a)) * .8 / tope * 130).toFixed(1)}`; }).join(' ') : '');
 }
 const mas = () => { const h = orden.find(o => !puestas.has(o.k)); if (h) { puestas.add(h.k); ultima = h; poner(); } return !!h; };
 const menos = () => { const h = elegidas().at(-1); if (h) { puestas.delete(h.k); ultima = elegidas().at(-1) || null; poner(); } };
@@ -142,7 +156,10 @@ raiz.querySelectorAll('[name="on-serie"]').forEach(r => r.addEventListener('chan
 el('mas').addEventListener('click', () => { para(); mas(); }); el('menos').addEventListener('click', () => { para(); menos(); });
 el('ondas').addEventListener('input', () => { para(); const n = Number(el('ondas').value); puestas = new Set(orden.slice(0, n).map(h => h.k)); ultima = orden[n - 1] || null; poner(); });
 el('todo').addEventListener('click', () => { if (reloj) return para(); if (!orden.length) return; puestas.clear(); ultima = null; poner(); el('todo').textContent = t('Parar', 'Stop'); reloj = setInterval(() => { if (!mas() || puestas.size === orden.length) para(); }, Math.max(140, Math.min(1500, 26000 / orden.length))); });
-barras.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; para(); const k = Number(b.dataset.k); if (puestas.has(k)) { puestas.delete(k); ultima = null; } else { puestas.add(k); ultima = orden.find(h => h.k === k); } poner(); });
+const deLista = ev => { const b = ev.target.closest?.('button'); return b ? orden.find(h => h.k === Number(b.dataset.k)) : null; };
+lista.addEventListener('click', ev => { const h = deLista(ev); if (!h) return; para(); if (puestas.has(h.k)) { puestas.delete(h.k); ultima = null; mira = null; poner(); decir(t(`Has quitado el armónico ${h.k}. Mira qué le falta ahora a la suma: ${pct(1 - parte(elegidas()))} de los movimientos.`, `You removed harmonic ${h.k}. See what the sum is missing now: ${pct(1 - parte(elegidas()))} of the movement.`)); } else { puestas.add(h.k); ultima = h; poner(); } });
+lista.addEventListener('pointerover', ev => { if (ev.pointerType === 'mouse') { mira = deLista(ev); suelta(); } }); lista.addEventListener('pointerleave', () => { mira = null; suelta(); }); lista.addEventListener('focusin', ev => { if (ev.target.matches(':focus-visible')) { mira = deLista(ev); suelta(); } }); lista.addEventListener('focusout', () => { mira = null; suelta(); });
+el('ver').addEventListener('click', () => { todas = !todas; poner(); });
 // Datos propios
 function propios(texto) {
   if (!texto.trim()) { SERIES.propia.datos = null; return cargar('propia'); } const l = lee(texto); if (l.datos.length < 8 || l.datos.length > 5000) { SERIES.propia.datos = null; cargar('propia'); return decir(l.datos.length < 8 ? t(`Solo encuentro ${l.datos.length} números. Hacen falta al menos 8.`, `I can only find ${l.datos.length} numbers. It needs at least 8.`) : t('Son demasiados datos: el máximo es 5.000.', 'Too much data: the limit is 5,000.')); }
@@ -157,7 +174,7 @@ function traza(ev) {
   const r = svg.getBoundingClientRect(), D = SERIES.dibujo.datos, i = Math.max(0, Math.min(D.length - 1, Math.round((ev.clientX - r.left) / r.width * (D.length - 1)))), v = Math.max(-1, Math.min(1, (.5 - (ev.clientY - r.top) / r.height) * 2 / .8)), [j, w] = trazo || [i, v];
   for (let q = Math.min(i, j); q <= Math.max(i, j); q++) D[q] = i === j ? v : w + (v - w) * (q - j) / (i - j); trazo = [i, v]; const n = puestas.size; analizar(); tope = Math.max(tope, 1); puestas = new Set(orden.slice(0, Math.max(1, n)).map(h => h.k)); ultima = orden[puestas.size - 1] || null; poner();
 }
-svg.addEventListener('pointerdown', ev => { if (clave !== 'dibujo') return; para(); if (puestas.size < 8) puestas = new Set(orden.slice(0, 8).map(h => h.k)); trazo = null; svg.setPointerCapture(ev.pointerId); svg.dataset.traza = '1'; traza(ev); ev.preventDefault(); });
+svg.addEventListener('pointerdown', ev => { if (clave !== 'dibujo') return; para(); if (puestas.size < 8) puestas = new Set(orden.slice(0, 8).map(h => h.k)); trazo = null; raiz.classList.add('on-dibujado'); svg.setPointerCapture(ev.pointerId); svg.dataset.traza = '1'; traza(ev); ev.preventDefault(); });
 svg.addEventListener('pointermove', ev => { if (svg.dataset.traza) traza(ev); }); for (const x of ['pointerup', 'pointercancel']) svg.addEventListener(x, () => { delete svg.dataset.traza; trazo = null; });
 
 try { linea = new Linea($('canvas')); } catch (x) { console.error(x); raiz.classList.add('on-plano'); }   // sin WebGL2 la línea se dibuja con SVG
