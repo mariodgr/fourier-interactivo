@@ -48,7 +48,7 @@ Del motor de MATLAB que hice para mi trabajo de fin de grado en Ingeniería de l
 
 - R. A. Fisher, «Tests of significance in harmonic analysis», 1929.
 
-Hecho en [Abantos Lab](https://abantoslab.com) con Claude Opus 5.6. Más / more: [Iris](https://github.com/mariodgr/iris), [PyEnergyX](https://github.com/mariodgr/pyenergyx), [Hogarfax](https://hogarfax.com).
+Hecho en [Abantos Lab](https://abantoslab.com) con Claude Opus 5.6. Más / more: [Iris](https://github.com/mariodgr/iris), [PyEnergyX](https://github.com/mariodgr/pyenergyx).
 
 ## Licencia / License
 
